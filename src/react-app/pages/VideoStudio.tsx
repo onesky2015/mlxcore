@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router";
-import { useAuth } from "@getmocha/users-service/react";
+import { useAuth } from "@/react-app/auth/AuthProvider";
 import { useStudioWorkflow } from "../hooks/useStudioWorkflow";
 import WorkflowProgress from "../components/WorkflowProgress";
 import { 
@@ -44,12 +44,12 @@ export default function VideoStudio() {
   const [editableScript, setEditableScript] = useState("");
   const { job, loading, startWorkflow, resumeWorkflow, resetWorkflow } = useStudioWorkflow();
   
-  const { user, logout, redirectToLogin } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
     if (!user) {
-      redirectToLogin();
+      navigate('/login');
       return;
     }
 
@@ -57,7 +57,7 @@ export default function VideoStudio() {
     if (job?.generatedScript) {
       setEditableScript(JSON.stringify(job.generatedScript, null, 2));
     }
-  }, [user, redirectToLogin, job]);
+  }, [user, navigate, job]);
 
   const handleLogout = async () => {
     await logout();
@@ -224,8 +224,8 @@ export default function VideoStudio() {
               <LogOut className="w-4 h-4" />
             </button>
             <img 
-              src={user.google_user_data.picture || '/api/placeholder/32/32'} 
-              alt={user.google_user_data.name || '用户头像'} 
+              src={'/api/placeholder/32/32'} // 使用占位符头像
+              alt={user.fullName || user.email || '用户头像'}
               className="w-8 h-8 rounded-full border-2 border-gray-200"
             />
           </div>

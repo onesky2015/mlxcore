@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router";
-import { useAuth } from "@getmocha/users-service/react";
+import { useAuth } from "@/react-app/auth/AuthProvider";
 import { Check, Sparkles, Crown, Building, Zap } from "lucide-react";
 
 interface SubscriptionPlan {
@@ -20,7 +20,7 @@ export default function Pricing() {
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
   const [loading, setLoading] = useState(true);
-  const { user, redirectToLogin } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -44,7 +44,7 @@ export default function Pricing() {
 
   const handleSelectPlan = async (plan: SubscriptionPlan) => {
     if (!user) {
-      await redirectToLogin();
+      navigate('/login'); // 直接导航
       return;
     }
 
@@ -95,18 +95,12 @@ export default function Pricing() {
             </Link>
           ) : (
             <div className="flex items-center space-x-3">
-              <button 
-                onClick={redirectToLogin}
-                className="text-gray-600 hover:text-gray-900 transition-colors"
-              >
+              <Link to="/login" className="text-gray-600 hover:text-gray-900 transition-colors">
                 登录
-              </button>
-              <button 
-                onClick={redirectToLogin}
-                className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
-              >
+              </Link>
+              <Link to="/login" className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors">
                 注册
-              </button>
+              </Link>
             </div>
           )}
         </div>

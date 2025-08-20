@@ -1,12 +1,5 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import {
-  exchangeCodeForSessionToken,
-  getOAuthRedirectUrl,
-  authMiddleware,
-  deleteSession,
-  MOCHA_SESSION_TOKEN_COOKIE_NAME,
-} from "@getmocha/users-service/backend";
 import { getCookie, setCookie } from "hono/cookie";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
@@ -111,44 +104,6 @@ app.use('/*', cors({
   allowHeaders: ['Content-Type', 'Authorization', 'Cookie'],
   credentials: true,
 }));
-
-// Authentication routes
-app.get('/api/oauth/google/redirect_url', async (c) => {
-  try {
-    // Validate environment variables
-    if (!c.env.MOCHA_USERS_SERVICE_API_URL || !c.env.MOCHA_USERS_SERVICE_API_KEY) {
-      console.error('Missing authentication service configuration');
-      return c.json({ error: "Authentication service not configured" }, 500);
-    }
-
-    console.log('Generating OAuth redirect URL...');
-    console.log('API URL:', c.env.MOCHA_USERS_SERVICE_API_URL);
-    
-    const redirectUrl = await Promise.race([
-      getOAuthRedirectUrl('google', {
-        apiUrl: c.env.MOCHA_USERS_SERVICE_API_URL,
-        apiKey: c.env.MOCHA_USERS_SERVICE_API_KEY,
-      }),
-      new Promise<never>((_, reject) => 
-        setTimeout(() => reject(new Error('OAuth URL generation timeout')), 10000)
-      )
-    ]);
-
-    if (!redirectUrl) {
-      throw new Error('Empty redirect URL received');
-    }
-
-    console.log('Generated OAuth redirect URL successfully');
-    return c.json({ redirectUrl }, 200);
-  } catch (error) {
-    console.error('Error generating OAuth redirect URL:', error);
-    return c.json({ 
-      error: "Failed to generate login URL",
-      details: error instanceof Error ? error.message : 'Unknown error'
-    }, 500);
-  }
-});
-
 app.post("/api/sessions", async (c) => {
   try {
     // Validate environment variables first
@@ -594,170 +549,58 @@ app.post('/api/auth/forgot-password', async (c) => {
   }
 });
 
+// 替换 /api/users/me 路由
 app.get("/api/users/me", async (c) => {
+  const emailSessionToken = getCookie(c, 'email_session_token');
+
+  if (!emailSessionToken) {
+    return c.json({ error: "User not authenticated" }, 401);
+  }
+
   try {
-    // Check both authentication methods
-    const sessionToken = getCookie(c, MOCHA_SESSION_TOKEN_COOKIE_NAME);
-    const emailSessionToken = getCookie(c, 'email_session_token');
-    
-    let user: any = null;
-    let authError: string | null = null;
-    
-    // Try Mocha auth first
-    if (sessionToken) {
-      try {
-        console.log('Trying Mocha auth with session token... Length:', sessionToken.length);
-        
-        // Add timeout and better error handling
-        const authResponse = await Promise.race([
-          fetch(`${c.env.MOCHA_USERS_SERVICE_API_URL}/users/me`, {
-            headers: {
-              'Authorization': `Bearer ${sessionToken}`,
-              'Content-Type': 'application/json'
-            }
-          }),
-          new Promise<Response>((_, reject) => 
-            setTimeout(() => reject(new Error('Request timeout')), 8000)
-          )
-        ]);
-        
-        console.log('Mocha auth response status:', authResponse.status);
-        
-        if (authResponse.ok) {
-          const userData = await authResponse.json();
-          user = userData;
-          console.log('Mocha auth successful for user:', user.email || user.id);
-        } else {
-          const errorText = await authResponse.text().catch(() => 'Unknown error');
-          authError = `Mocha auth failed with status ${authResponse.status}: ${errorText}`;
-          console.log(authError);
-          
-          // If it's a 401, the session token might be invalid - clear it
-          if (authResponse.status === 401) {
-            console.log('Clearing invalid session token');
-            setCookie(c, MOCHA_SESSION_TOKEN_COOKIE_NAME, '', {
-              httpOnly: true,
-              path: "/",
-              sameSite: "lax",
-              secure: c.req.url.includes('https://'),
-              maxAge: 0,
-            });
-          }
-        }
-      } catch (error) {
-        authError = `Mocha auth network error: ${error instanceof Error ? error.message : 'Unknown error'}`;
-        console.log(authError);
-      }
+    const session = await c.env.DB.prepare(
+      `SELECT u.id, u.email, u.role, u.email_verified as "emailVerified", u.full_name as "fullName" 
+       FROM auth_sessions s 
+       JOIN auth_users u ON s.user_id = u.id 
+       WHERE s.session_token = ? AND s.expires_at > datetime('now')`
+    ).bind(emailSessionToken).first();
+
+    if (session) {
+      return c.json(session);
+    } else {
+      // 清除无效的cookie
+      setCookie(c, 'email_session_token', '', { maxAge: 0, path: '/' });
+      return c.json({ error: "Invalid session" }, 401);
     }
-    
-    // Try email auth as fallback
-    if (!user && emailSessionToken) {
-      try {
-        console.log('Trying email auth with session token...');
-        const session = await c.env.DB.prepare(
-          `SELECT s.*, u.* FROM auth_sessions s 
-           JOIN auth_users u ON s.user_id = u.id 
-           WHERE s.session_token = ? AND s.expires_at > datetime('now')`
-        ).bind(emailSessionToken).first();
-        
-        if (session) {
-          user = {
-            id: session.user_id,
-            email: session.email,
-            role: session.role,
-            emailVerified: session.email_verified,
-            fullName: session.full_name,
-            authType: 'email'
-          };
-          console.log('Email auth successful for user:', user.email);
-        } else {
-          console.log('Email auth failed: no valid session found');
-          
-          // Clear invalid email session token
-          setCookie(c, 'email_session_token', '', {
-            httpOnly: true,
-            path: "/",
-            sameSite: "lax",
-            secure: c.req.url.includes('https://'),
-            maxAge: 0,
-          });
-        }
-      } catch (error) {
-        console.log('Email auth failed:', error);
-      }
-    }
-    
-    if (!user) {
-      console.log('No authenticated user found. Auth error:', authError);
-      return c.json({ 
-        error: "User not authenticated",
-        details: authError || "No valid session found",
-        sessionToken: sessionToken ? 'present' : 'missing',
-        emailSessionToken: emailSessionToken ? 'present' : 'missing'
-      }, 401);
-    }
-    
-    console.log('Successfully retrieved user data for:', user.email || user.id);
-    return c.json(user);
   } catch (error) {
     console.error('Error fetching user data:', error);
-    return c.json({ 
-      error: "Failed to fetch user data",
-      details: error instanceof Error ? error.message : 'Unknown error'
-    }, 500);
+    return c.json({ error: "Failed to fetch user data" }, 500);
   }
 });
 
+// 替换 /api/logout 路由
 app.get('/api/logout', async (c) => {
-  try {
-    const sessionToken = getCookie(c, MOCHA_SESSION_TOKEN_COOKIE_NAME);
-    const emailSessionToken = getCookie(c, 'email_session_token');
+  const emailSessionToken = getCookie(c, 'email_session_token');
 
-    // Handle Mocha OAuth session
-    if (typeof sessionToken === 'string' && sessionToken) {
-      try {
-        await deleteSession(sessionToken, {
-          apiUrl: c.env.MOCHA_USERS_SERVICE_API_URL,
-          apiKey: c.env.MOCHA_USERS_SERVICE_API_KEY,
-        });
-      } catch (error) {
-        console.error('Error deleting Mocha session:', error);
-      }
+  if (emailSessionToken) {
+    try {
+      await c.env.DB.prepare(
+        "DELETE FROM auth_sessions WHERE session_token = ?"
+      ).bind(emailSessionToken).run();
+    } catch (error) {
+      console.error('Error deleting email session:', error);
     }
-
-    // Handle email auth session
-    if (emailSessionToken) {
-      try {
-        await c.env.DB.prepare(
-          "DELETE FROM auth_sessions WHERE session_token = ?"
-        ).bind(emailSessionToken).run();
-      } catch (error) {
-        console.error('Error deleting email session:', error);
-      }
-    }
-
-    // Clear both cookies
-    setCookie(c, MOCHA_SESSION_TOKEN_COOKIE_NAME, '', {
-      httpOnly: true,
-      path: '/',
-      sameSite: 'lax',
-      secure: c.req.url.includes('https://'),
-      maxAge: 0,
-    });
-
-    setCookie(c, 'email_session_token', '', {
-      httpOnly: true,
-      path: '/',
-      sameSite: 'lax',
-      secure: c.req.url.includes('https://'),
-      maxAge: 0,
-    });
-
-    return c.json({ success: true }, 200);
-  } catch (error) {
-    console.error('Error during logout:', error);
-    return c.json({ error: "Logout failed" }, 500);
   }
+
+  setCookie(c, 'email_session_token', '', {
+    httpOnly: true,
+    path: '/',
+    sameSite: 'lax',
+    secure: c.req.url.includes('https://'),
+    maxAge: 0,
+  });
+
+  return c.json({ success: true }, 200);
 });
 
 // Subscription plans API

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router";
-import { useAuth } from "@getmocha/users-service/react";
+import { useAuth } from "@/react-app/auth/AuthProvider";
 import { 
   Play, 
   Sparkles, 
@@ -24,7 +24,8 @@ import {
 } from "lucide-react";
 
 export default function Home() {
-  const { user, redirectToLogin } = useAuth();
+  const { user } = useAuth();
+  const navigate = useNavigate(); // 从 'react-router' 导入
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -188,7 +189,7 @@ export default function Home() {
                     登录
                   </Link>
                   <button
-                    onClick={redirectToLogin}
+                    onClick={() => navigate('/login')}
                     className="bg-gradient-to-r from-purple-600 to-blue-600 text-white px-6 py-2 rounded-xl font-semibold hover:shadow-lg transition-all transform hover:-translate-y-0.5"
                   >
                     免费开始

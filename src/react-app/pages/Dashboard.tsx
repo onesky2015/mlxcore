@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router";
-import { useAuth } from "@getmocha/users-service/react";
+import { useAuth } from "@/react-app/auth/AuthProvider";
 import { 
   Play, 
   FileText, 
@@ -49,12 +49,12 @@ export default function Dashboard() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [n8nTemplates, setN8nTemplates] = useState<N8NTemplate[]>([]);
   const [loading, setLoading] = useState(true);
-  const { user, logout, redirectToLogin } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
     if (!user) {
-      redirectToLogin();
+      navigate('/login');
       return;
     }
 
@@ -81,7 +81,7 @@ export default function Dashboard() {
     };
 
     fetchData();
-  }, [user, redirectToLogin]);
+  }, [user, navigate]);
 
   const handleLogout = async () => {
     await logout();
@@ -357,12 +357,12 @@ export default function Dashboard() {
               </button>
               <div className="flex items-center space-x-3">
                 <img 
-                  src={user.google_user_data.picture || '/api/placeholder/40/40'} 
-                  alt={user.google_user_data.name || '用户头像'} 
+                  src={'/api/placeholder/40/40'} // 使用占位符头像
+                  alt={user.fullName || user.email || '用户头像'} 
                   className="w-10 h-10 rounded-full border-2 border-gray-200"
                 />
                 <div>
-                  <div className="font-semibold text-gray-900">{user.google_user_data.name}</div>
+                  <div className="font-semibold text-gray-900">{user.fullName || user.email}</div>
                   <div className="text-xs text-gray-500">创作者</div>
                 </div>
               </div>

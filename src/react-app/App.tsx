@@ -1,5 +1,5 @@
 import { BrowserRouter as Router, Routes, Route } from "react-router";
-import { AuthProvider } from "@getmocha/users-service/react";
+import { AuthProvider } from "@/react-app/auth/AuthProvider";
 import HomePage from "@/react-app/pages/Home";
 import DashboardPage from "@/react-app/pages/Dashboard";
 import VideoStudioPage from "@/react-app/pages/VideoStudio";
@@ -27,7 +27,7 @@ export default function App() {
           <Route path="/payment" element={<PaymentPage />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/auth/callback" element={<AuthCallbackPage />} />
+         
         </Routes>
       </Router>
     </AuthProvider>

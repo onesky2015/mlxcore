@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router";
 import { useState } from "react";
 import { Link } from "react-router";
-import { useAuth } from "@getmocha/users-service/react";
+import { useAuth } from "@/react-app/auth/AuthProvider";
 import { 
   Mail, 
   Lock, 
@@ -23,44 +23,45 @@ export default function Login() {
   const [captcha, setCaptcha] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const { redirectToLogin } = useAuth();
   const navigate = useNavigate();
 
   // --- START: FINAL & CRITICAL CODE REPLACEMENT (Login Handler) ---
 
+// 在组件函数内部
+const { refetchUser } = useAuth();
+
 const handleEmailAuth = async (event: React.FormEvent) => {
-  event.preventDefault();
-  setMessage(null);
-  setLoading(true);
+    event.preventDefault();
+    setMessage(null);
+    setLoading(true);
 
-  try {
-    // This endpoint will be created in the backend (index.ts)
-    const response = await fetch('/api/auth/login', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ email, password }),
-    });
+    const endpoint = isLogin ? '/api/auth/login' : '/api/auth/register';
+    const body = isLogin ? { email, password } : { email, password, name, captcha: 'demo' };
 
-    const data = await response.json();
+    try {
+        const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+        });
+        const data = await response.json();
 
-    if (response.ok && data.success) {
-      // Navigate based on user role
-      if (data.user && data.user.role === 'admin') {
-        navigate('/admin');
-      } else {
-        navigate('/dashboard');
-      }
-    } else {
-      setMessage({ type: 'error', text: data.error || '登录失败，请检查您的凭据。' });
+        if (response.ok && data.success) {
+            if (isLogin) {
+                await refetchUser(); // 重新获取用户信息
+                navigate('/dashboard'); // 导航到仪表盘
+            } else {
+                setMessage({ type: 'success', text: '注册成功！请检查您的邮箱以完成验证。' });
+                setIsLogin(true);
+            }
+        } else {
+            setMessage({ type: 'error', text: data.error || '操作失败，请重试。' });
+        }
+    } catch (err) {
+        setMessage({ type: 'error', text: '发生网络错误，请稍后重试。' });
+    } finally {
+        setLoading(false);
     }
-  } catch (err) {
-    console.error('Login fetch error:', err);
-    setMessage({ type: 'error', text: '发生网络错误，请稍后重试。' });
-  } finally {
-    setLoading(false);
-  }
 };
 
 // --- END: FINAL & CRITICAL CODE REPLACEMENT ---
@@ -233,25 +234,7 @@ const handleEmailAuth = async (event: React.FormEvent) => {
           </button>
         </form>
 
-        {/* Divider */}
-        <div className="relative mb-6">
-          <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-gray-300"></div>
-          </div>
-          <div className="relative flex justify-center text-sm">
-            <span className="px-2 bg-white text-gray-500">或</span>
-          </div>
-        </div>
-
-        {/* Google OAuth */}
-        <button
-          onClick={redirectToLogin}
-          className="w-full border border-gray-300 text-gray-700 py-3 px-4 rounded-lg font-medium hover:bg-gray-50 transition-colors flex items-center justify-center space-x-2"
-        >
-          <img src="https://developers.google.com/identity/images/g-logo.png" alt="Google" className="w-4 h-4" />
-          <span>使用 Google 账户{isLogin ? '登录' : '注册'}</span>
-        </button>
-
+        
         {/* Footer Links */}
         <div className="mt-6 text-center text-sm text-gray-600">
           <Link to="/help" className="hover:text-purple-600 transition-colors">

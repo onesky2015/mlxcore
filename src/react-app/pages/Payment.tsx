@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLocation, useNavigate, Link } from "react-router";
-import { useAuth } from "@getmocha/users-service/react";
+import { useAuth } from "@/react-app/auth/AuthProvider";
 import { 
   CreditCard, 
   Shield, 
@@ -17,7 +17,14 @@ export default function Payment() {
   const { user } = useAuth();
   const [paymentMethod, setPaymentMethod] = useState('alipay');
   const [processing, setProcessing] = useState(false);
-
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  
+  useEffect(() => {
+    if (!user) {
+      navigate('/login');
+    }
+  }, [user, navigate]);
   // Get plan details from navigation state
   const planDetails = location.state || {
     planId: 1,
@@ -147,7 +154,7 @@ export default function Payment() {
                       </label>
                       <input
                         type="text"
-                        defaultValue={user.google_user_data.name || ''}
+                        defaultValue={user.fullName || ''}
                         className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                       />
                     </div>

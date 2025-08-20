@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router";
-import { useAuth } from "@getmocha/users-service/react";
+import { useAuth } from "@/react-app/auth/AuthProvider";
 import { 
   Users, 
   FileVideo, 
@@ -44,7 +44,6 @@ export default function Admin() {
     template_url: '',
     price: 0
   });
-  const { user: googleUser } = useAuth();
   const navigate = useNavigate();
 
   // Check authentication and admin access
@@ -116,35 +115,24 @@ export default function Admin() {
     checkAdminAuth();
   }, [googleUser, navigate]);
 
-  // Fetch admin data only after authentication is confirmed
+  // 替换 Admin.tsx 中的第一个 useEffect
+  const { user } = useAuth();
   useEffect(() => {
-    if (!currentUser || authChecking) return;
-
-    const fetchAdminData = async () => {
-      try {
-        const [statsResponse, usersResponse] = await Promise.all([
-          fetch('/api/admin/stats', { credentials: 'include' }),
-          fetch('/api/admin/users', { credentials: 'include' })
-        ]);
-
-        if (statsResponse.ok) {
-          const statsData = await statsResponse.json();
-          setStats(statsData);
+    const checkAdminAuth = () => {
+        setAuthChecking(true);
+        if (!user) {
+            navigate('/login');
+            return;
         }
-
-        if (usersResponse.ok) {
-          const usersData = await usersResponse.json();
-          setUsers(usersData);
+        if (user.role !== 'admin') {
+            navigate('/dashboard');
+            return;
         }
-      } catch (error) {
-        console.error('Error fetching admin data:', error);
-      } finally {
-        setLoading(false);
-      }
+        setCurrentUser(user);
+        setAuthChecking(false);
     };
-
-    fetchAdminData();
-  }, [currentUser, authChecking]);
+    checkAdminAuth();
+  },[user, navigate]);
 
   const handleCreateTemplate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -227,22 +215,13 @@ export default function Admin() {
             <Link to="/dashboard" className="text-gray-600 hover:text-gray-900">返回控制台</Link>
             <div className="flex items-center space-x-3">
               <img 
-                src={currentUser.authType === 'google' 
-                  ? (currentUser.google_user_data?.picture || '/api/placeholder/40/40')
-                  : '/api/placeholder/40/40'
-                } 
-                alt={currentUser.authType === 'google' 
-                  ? (currentUser.google_user_data?.name || '用户头像')
-                  : (currentUser.fullName || '用户头像')
-                } 
+                src={'/api/placeholder/40/40'} 
+                alt={currentUser.fullName || currentUser.email || '用户头像'} 
                 className="w-10 h-10 rounded-full"
               />
               <div>
                 <div className="font-semibold text-gray-900">
-                  {currentUser.authType === 'google' 
-                    ? (currentUser.google_user_data?.name || currentUser.email)
-                    : (currentUser.fullName || currentUser.email)
-                  }
+                  {currentUser.fullName || currentUser.email}
                 </div>
                 <div className="text-xs text-purple-600">管理员</div>
               </div>

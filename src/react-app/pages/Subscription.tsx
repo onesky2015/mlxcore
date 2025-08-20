@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router";
-import { useAuth } from "@getmocha/users-service/react";
+import { useAuth } from "@/react-app/auth/AuthProvider";
 import { 
   Crown, 
   CreditCard, 
@@ -36,11 +36,12 @@ export default function Subscription() {
   const [subscription, setSubscription] = useState<UserSubscription | null>(null);
   const [usage, setUsage] = useState<Usage>({ projects_used: 0, video_minutes_used: 0, storage_used: 0 });
   const [loading, setLoading] = useState(true);
-  const { user, redirectToLogin } = useAuth();
+  const { user } = useAuth();
+  const navigate = useNavigate(); // 需要从 'react-router' 导入
 
   useEffect(() => {
     if (!user) {
-      redirectToLogin();
+      navigate('/login');
       return;
     }
 
@@ -71,7 +72,7 @@ export default function Subscription() {
     };
 
     fetchSubscription();
-  }, [user, redirectToLogin]);
+  }, [user, navigate]);
 
   if (!user) {
     return null;
@@ -130,11 +131,11 @@ export default function Subscription() {
             <Link to="/help" className="text-gray-600 hover:text-gray-900">帮助</Link>
             <div className="flex items-center space-x-2">
               <img 
-                src={user.google_user_data.picture || '/api/placeholder/32/32'} 
-                alt={user.google_user_data.name || '用户头像'} 
+                src={'/api/placeholder/32/32'} // 使用占位符头像
+                alt={user.fullName || user.email || '用户头像'}
                 className="w-8 h-8 rounded-full"
               />
-              <span className="text-gray-900">{user.google_user_data.name}</span>
+              <span className="text-gray-900">{user.fullName || user.email}</span>
             </div>
           </div>
         </div>
