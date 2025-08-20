@@ -1,0 +1,4 @@
+
+-- Ensure admin account exists
+INSERT OR IGNORE INTO auth_users (email, password_hash, role, email_verified, full_name)
+VALUES ('admin@mlxcoreai.com', 'YWRtaW4xMjNzYWx0', 'admin', 1, 'Platform Administrator');

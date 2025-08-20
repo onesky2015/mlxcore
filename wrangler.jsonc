@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "0198b736-6e29-7204-8ba0-2b198ddc4739",
+  "main": "./src/worker/index.ts",
+  "compatibility_date": "2025-06-17",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+  },
+  "upload_source_maps": true,
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ai-video-saas-db",
+      "database_id": "0198b736-6e29-7204-8ba0-2b198ddc4739",
+	  "migrations_dir": "migrations"
+    },
+  ],
+}
